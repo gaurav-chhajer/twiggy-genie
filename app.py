@@ -208,6 +208,11 @@ async def agent(token,user_text,base,emit=None):
                             payload=await invoke(name,args) if name!="place_order" else {"error":"Requires user confirmation"}
                             messages.append({"role":"tool","tool_call_id":tc["id"],"content":json.dumps(payload)[:24000]})
                     else: result="I couldn't complete that request. Please review your cart."
+            if re.search(r"\b(order|mangwa|mangao)\b",user_text,re.I) and not access(token,TOOLS["view_cart"])["items"] and not yes and not re.search(r"\b(cancel|track|status|history)\b",user_text,re.I):
+                result=await fallback(user_text,p,access(token,TOOLS["view_cart"]),invoke)
+            elif any(c["name"] in ("add_to_cart","update_cart_item") and not c["result"].get("error") for c in calls) and access(token,TOOLS["view_cart"])["items"] and not access(token,lambda p,s:s["preview"]):
+                from fallback import describe
+                result=describe(await invoke("preview_order",{}))
     def save(p,s):
         s["chat"]=(s["chat"]+[{"role":"user","content":user_text},{"role":"assistant","content":result}])[-30:]
     access(token,save)
