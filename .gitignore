@@ -5,3 +5,9 @@ __pycache__/
 *.db-*
 .env
 *.log
+.neon
+node_modules/
+node_modules/
+.neon
+.env.*
+!.env.example
