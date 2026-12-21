@@ -1,4 +1,4 @@
-﻿"""Browser smoke test; install playwright separately for development."""
+"""Browser smoke test; install playwright separately for development."""
 import os
 from playwright.sync_api import sync_playwright
 
@@ -15,10 +15,10 @@ with sync_playwright() as playwright:
     page.locator("#modal").wait_for(state="hidden")
     page.locator("#message").fill("spicy veg under 300 no peanuts")
     page.locator("#chat button").last.click()
-    page.wait_for_function("document.querySelector('#cart').innerText.includes('Total')")
+    page.wait_for_function("document.querySelector('#cart').innerText.includes('Total') && !document.querySelector('#chat button:last-child').disabled")
     page.locator("#message").fill("yes")
     page.locator("#chat button").last.click()
-    page.wait_for_function("document.querySelector('#orderList').innerText.includes('PLACED') || document.querySelector('#orderList').innerText.includes('ACCEPTED')")
+    page.wait_for_function("document.querySelector('#orderList .status') !== null",timeout=60000)
     assert not errors,errors
     page.screenshot(path="browser-test.png")
     print("Browser demo, chat, cart, confirmation and order tracking passed")

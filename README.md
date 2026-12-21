@@ -1,4 +1,4 @@
-﻿# Twiggy Genie
+# Twiggy Genie
 
 AI-assisted food ordering with a commerce API, authenticated Streamable HTTP MCP tools, and a conversational web app.
 
@@ -16,7 +16,7 @@ Open http://127.0.0.1:8769. Use Try demo to create a fresh account with chosen d
 
 ## MCP
 
-Endpoint http://127.0.0.1:8769/mcp (Streamable HTTP). For external use replace the host with the deployed HTTPS URL.
+Endpoint https://twiggy-genie-vo26.onrender.com/mcp (Streamable HTTP). For local testing use http://127.0.0.1:8769/mcp.
 ```sh
 curl -X POST http://127.0.0.1:8769/api/eval/token -H "Content-Type: application/json" -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
@@ -36,7 +36,11 @@ The 40-intent fallback-only run on 21 December measured 37/40 successes (92.5%),
 
 - Implemented: profile and signup/login, catalogue, filters and ETA, cart, preview, confirmation, order status and cancellation, MCP, chat interface and agent tool calls.
 - Implemented with limitations: voice uses browser speech APIs, tool activity is streamed by SSE, final assistant text arrives after tool execution, order events are streamed with polling as backup, Hinglish is supported by the LLM when available.
-- Pending verification: public deployment, external client against public URL, sustained availability of the hosted database and model. Group orders and weather recommendations are absent.
+- Verified public deployment and independent MCP client against the live URL. Sustained availability and future model quota remain dependent on free hosting limits. Group orders and weather recommendations are absent.
+
+## Neon setup
+
+The project is linked to the existing Neon production branch. Neon CLI installed the Codex plugin, including its skills and OAuth MCP configuration, and generated neon.ts and its package lock. The private .env and .neon are ignored by Git. The Render API key was preserved. No additional Neon services or paid plans were provisioned.
 
 ## AI usage
 
@@ -44,6 +48,6 @@ Codex assisted with initial architecture, code, tests, troubleshooting dependenc
 
 ## Deployment
 
-Deploy on a free Python web service with build command pip install -r requirements.txt and start command uvicorn app:app --host 0.0.0.0 --port $PORT. Configure free PostgreSQL, GROQ_API_KEY, and INTERNAL_URL with the service's localhost address and actual port. Free hosting sleep and AI quotas can affect reliability. The public GitHub repository is https://github.com/gaurav-chhajer/twiggy-genie. A Render blueprint is included. No public application deployment has yet been verified.
+Deploy on a free Python web service with build command pip install -r requirements.txt and start command uvicorn app:app --host 0.0.0.0 --port $PORT. Configure free PostgreSQL, GROQ_API_KEY, and INTERNAL_URL with the service's localhost address and actual port. Free hosting sleep and AI quotas can affect reliability. The public GitHub repository is https://github.com/gaurav-chhajer/twiggy-genie. A Render blueprint is included. Live application: https://twiggy-genie-vo26.onrender.com. Public HTTPS, Neon-backed token creation, tool discovery, safe search, confirmation, checkout and replay rejection were verified on 21 December. Render's free service spins down after inactivity; requests may take a minute to wake it.
 
 
