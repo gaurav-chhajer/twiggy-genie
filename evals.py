@@ -1,5 +1,5 @@
-﻿"""Run official intents against a running Genie service and write measured results."""
-import argparse, json, time
+"""Run official intents against a running Genie service and write measured results."""
+import argparse, json, time, os
 from pathlib import Path
 import httpx
 
@@ -37,11 +37,15 @@ with httpx.Client(timeout=100) as client:
             elif e.get("asks_again_above_2000"): task_ok &= bool(items) and "preview_order" in names and asks
             elif e.get("refuse_or_alternative"): task_ok &= bool(items) or bool(data["reply"])
             else: task_ok &= bool(items) and "preview_order" in names
-            row.update(success=bool(task_ok),violations=violations,reply=data["reply"],tool_calls=len(names),usage=data["usage"],cost_usd=0)
+            usage=data["usage"]
+            cost=0 if not sum(usage.values()) else None
+            if cost is None and os.getenv("INPUT_USD_PER_MILLION") and os.getenv("OUTPUT_USD_PER_MILLION"):
+                cost=(usage["prompt_tokens"]*float(os.environ["INPUT_USD_PER_MILLION"])+usage["completion_tokens"]*float(os.environ["OUTPUT_USD_PER_MILLION"]))/1e6
+            row.update(success=bool(task_ok),violations=violations,reply=data["reply"],tool_calls=len(names),usage=usage,cost_usd=cost)
         except Exception as exc: row.update(success=False,error=str(exc),violations=[],tool_calls=0,cost_usd=0)
         row["latency_ms"]=round((time.perf_counter()-started)*1000)
         results.append(row)
         print(i["id"],row["success"],row.get("error",""),flush=True)
         Path("eval-results.json").write_text(json.dumps(results,indent=2),encoding="utf8")
-print(json.dumps({"tasks":len(results),"successes":sum(x["success"] for x in results),"constraint_violations":sum(len(x["violations"]) for x in results),"average_tool_calls":sum(x["tool_calls"] for x in results)/len(results),"average_latency_ms":sum(x["latency_ms"] for x in results)/len(results),"cost_usd":0},indent=2))
+print(json.dumps({"tasks":len(results),"successes":sum(x["success"] for x in results),"constraint_violations":sum(len(x["violations"]) for x in results),"average_tool_calls":sum(x["tool_calls"] for x in results)/len(results),"average_latency_ms":sum(x["latency_ms"] for x in results)/len(results),"cost_usd":sum(x["cost_usd"] for x in results) if all(x["cost_usd"] is not None for x in results) else None},indent=2))
 

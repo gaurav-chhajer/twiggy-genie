@@ -1,4 +1,4 @@
-﻿"""Local constraint-based fallback when the model provider is unavailable."""
+"""Local constraint-based fallback when the model provider is unavailable."""
 import re
 from datetime import datetime
 
@@ -41,23 +41,35 @@ async def fallback(message,p,cart,invoke):
     if "spicy" in t and "less spicy" not in t:args["min_spice"]=4
     if "less spicy" in t:args["max_spice"]=2
     if "chinese" in t:args["cuisine"]="Chinese"
+    if "breakfast" in t or ("recommend" in t and datetime.now().hour<11):args["query"]="dosa"
     if query:args["query"]=query
     matches=await invoke("search_restaurants",args)
+    alternative=False
+    if not matches.get("dishes") and query and not named and q>=2:
+        args["query"]=query.split()[0]
+        alternative=True
+        matches=await invoke("search_restaurants",args)
     if not matches.get("dishes"):
         return "I couldn't find a dish meeting those restrictions. Would you like to try another cuisine or adjust the budget or delivery time?"
     candidates=matches["dishes"]
     if "usual" in t: return "What dish from your past orders would you like to repeat?"
     if "light" in t: candidates.sort(key=lambda d:d["price"])
     selected=candidates[0]
-    if cart["items"]:
+    if cart["items"] and ("swap" in t or "replace" in t or "less spicy" in t):
+        originals=[x for x in cart["items"] if query and query in x["name"].lower()] or cart["items"]
+        if len(originals)!=1: return "Which item should I replace?"
+        original=originals[0]
+        q=original["quantity"]
+        await invoke("update_cart_item",{"dish_id":original["id"],"quantity":0})
+    elif cart["items"]:
         await invoke("clear_cart",{})
     added=await invoke("add_to_cart",{"dish_id":selected["id"],"quantity":q})
     if added.get("error"): return added["error"]
-    return describe(await invoke("preview_order",{}))
+    return ("The exact dish was unavailable. Here is an alternative. " if alternative else "")+describe(await invoke("preview_order",{}))
 
 def describe(preview):
     if preview.get("error"): return preview["error"]
     items=", ".join(f"{x['quantity']} × {x['name']}" for x in preview["items"])
     warning=" This exceeds your budget or ₹2,000 safety threshold and will need an additional confirmation." if preview["requires_extra_confirmation"] or preview["requires_budget_override"] else ""
-    return f"Your preview: {items}. Total ₹{preview['total']}, ETA {preview['eta_minutes']} min.{warning} Say yes to confirm."
+    return f"Your preview: {items}. Total ₹{preview['total']}, ETA {preview['eta_minutes']} min.{warning} Would you like to confirm? Say yes to approve."
 

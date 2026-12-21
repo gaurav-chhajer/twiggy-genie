@@ -1,0 +1,20 @@
+﻿services:
+  - type: web
+    name: twiggy-genie
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: GROQ_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: INTERNAL_URL
+        value: http://127.0.0.1:10000
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+

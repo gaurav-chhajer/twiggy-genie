@@ -28,13 +28,15 @@ Set Authorization: Bearer <returned token> in the MCP client. Tools: search_rest
 .venv\Scripts\python.exe -m pytest -q
 .venv\Scripts\python.exe evals.py --url http://127.0.0.1:8769
 ```
-The six commerce tests passed locally. An independent MCP SDK client successfully initialized, listed ten tools, and called view_cart. The eval script records actual results in eval-results.json. Full agent evaluation remains subject to provider availability and quotas.
+The six commerce tests passed locally. An independent MCP SDK client initialized, listed ten tools, retrieved the cart, placed an order and rejected invalid and replayed confirmation IDs. A real headless Edge browser completed demo login, chat, cart preview, confirmation and order tracking.
+
+The 40-intent fallback-only run on 21 December measured 37/40 successes (92.5%), zero observed constraint violations, 1.775 average tool calls and 746.675 ms average latency. Fallback model cost was $0 because no model API was used. See eval-results.json. A prior mixed Groq/fallback run achieved 30/40; provider rate limits and unavailable catalogue dishes affected that run. These are local results, not the competition's hidden evaluation. Remaining failures included a named restaurant absent from the catalogue and unavailable desserts under the requested budget.
 
 ## Feature status
 
 - Implemented: profile and signup/login, catalogue, filters and ETA, cart, preview, confirmation, order status and cancellation, MCP, chat interface and agent tool calls.
-- Partial: voice uses browser speech APIs, tool trace renders when each response completes, order display polls. A server event endpoint is provided.
-- Pending verification: full agent evaluation, public deployment, browser testing, external client against public URL. Group orders and weather recommendations are absent.
+- Implemented with limitations: voice uses browser speech APIs, tool activity is streamed by SSE, final assistant text arrives after tool execution, order events are streamed with polling as backup, Hinglish is supported by the LLM when available.
+- Pending verification: public deployment, external client against public URL, sustained availability of the hosted database and model. Group orders and weather recommendations are absent.
 
 ## AI usage
 
@@ -42,5 +44,6 @@ Codex assisted with initial architecture, code, tests, troubleshooting dependenc
 
 ## Deployment
 
-Deploy on a free Python web service with build command pip install -r requirements.txt and start command uvicorn app:app --host 0.0.0.0 --port $PORT. Configure free PostgreSQL, GROQ_API_KEY, and INTERNAL_URL with the service's localhost address and actual port. Free hosting sleep and AI quotas can affect reliability. No public deployment has yet been verified.
+Deploy on a free Python web service with build command pip install -r requirements.txt and start command uvicorn app:app --host 0.0.0.0 --port $PORT. Configure free PostgreSQL, GROQ_API_KEY, and INTERNAL_URL with the service's localhost address and actual port. Free hosting sleep and AI quotas can affect reliability. The public GitHub repository is https://github.com/gaurav-chhajer/twiggy-genie. A Render blueprint is included. No public application deployment has yet been verified.
+
 
