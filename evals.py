@@ -6,6 +6,7 @@ import httpx
 parser=argparse.ArgumentParser()
 parser.add_argument("--url",default="http://127.0.0.1:8766")
 parser.add_argument("--limit",type=int,default=40)
+parser.add_argument("--output",default="eval-results.json")
 args=parser.parse_args()
 intents=json.loads(Path("data/intents.json").read_text(encoding="utf8"))
 results=[]
@@ -46,6 +47,6 @@ with httpx.Client(timeout=100) as client:
         row["latency_ms"]=round((time.perf_counter()-started)*1000)
         results.append(row)
         print(i["id"],row["success"],row.get("error",""),flush=True)
-        Path("eval-results.json").write_text(json.dumps(results,indent=2),encoding="utf8")
+        Path(args.output).write_text(json.dumps(results,indent=2),encoding="utf8")
 print(json.dumps({"tasks":len(results),"successes":sum(x["success"] for x in results),"constraint_violations":sum(len(x["violations"]) for x in results),"average_tool_calls":sum(x["tool_calls"] for x in results)/len(results),"average_latency_ms":sum(x["latency_ms"] for x in results)/len(results),"cost_usd":sum(x["cost_usd"] for x in results) if all(x["cost_usd"] is not None for x in results) else None},indent=2))
 
