@@ -15,6 +15,7 @@ from fallback import fallback
 from constraints import apply_constraints, normalize
 from groups import create_invite, revoke_invite, group_cart
 from model_stream import completion
+from weather import weather_intent, weather_reply
 from tool_schemas import SearchResult, MenuResult, CartResult, PreviewResult, OrderResult
 from sqlalchemy.exc import IntegrityError
 
@@ -266,6 +267,8 @@ async def run_agent(token,user_text,base,emit=None):
                         order=(named or eligible)[-1]
                         response=await invoke("cancel_order" if cancelling else "track_order",{"order_id":order["order_id"]})
                         result=response.get("error") or f"Order {response['order_id']}: {response['status']}. Total Rs. {response['total']}."
+            elif weather_intent(user_text):
+                result=await weather_reply(user_text,p,constraints,access(token,TOOLS["view_cart"]),invoke)
             elif re.fullmatch(r"\s*(hi|hey|hello|namaste|good morning|good evening|thanks|thank you)[.!\s]*",normalize(user_text)):
                 result="Hello! What would you like to eat today?"
             elif re.search(r"\b(show|view|what is in|what's in)\b.*\bcart\b",normalize(user_text)):
@@ -329,7 +332,7 @@ async def run_agent(token,user_text,base,emit=None):
                             payload=await invoke(name,args) if name in TOOLS and name not in ("place_order","cancel_order") and isinstance(args,dict) else {"error":"Invalid or prohibited tool call"}
                             messages.append({"role":"tool","tool_call_id":tc["id"],"content":json.dumps(payload)[:24000]})
                     else: result="I couldn't complete that request. Please review your cart."
-            if re.search(r"\b(order|mangwa|mangao)\b",user_text,re.I) and not access(token,TOOLS["view_cart"])["items"] and not yes and not re.search(r"\b(cancel|track|status|history|usual|repeat|previous|where|view|show)\b",user_text,re.I):
+            if re.search(r"\b(order|mangwa|mangao)\b",user_text,re.I) and not access(token,TOOLS["view_cart"])["items"] and not yes and not weather_intent(user_text) and not re.search(r"\b(cancel|track|status|history|usual|repeat|previous|where|view|show)\b",user_text,re.I):
                 result=await local_reply()
             elif any(c["name"] in ("add_to_cart","update_cart_item","replace_cart") and not c["result"].get("error") for c in calls) and access(token,TOOLS["view_cart"])["items"]:
                 from fallback import describe

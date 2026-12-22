@@ -32,13 +32,21 @@ The six commerce tests passed locally. An independent MCP SDK client initialized
 
 The 40-intent fallback-only run on 21 December measured 37/40 successes (92.5%), zero observed constraint violations, 1.775 average tool calls and 746.675 ms average latency. Fallback model cost was $0 because no model API was used. See eval-results.json. A prior mixed Groq/fallback run achieved 30/40; provider rate limits and unavailable catalogue dishes affected that run. A separate live Render run completed all 40 official intents with 37/40 successful, zero observed constraint violations, 2.0 average tool calls and 1674.6 ms average latency. Provider billing cost is unverified for this mixed model/fallback run. See live-eval-results.json for measured token usage and per-case results. These are our evaluation results, not the competition's hidden evaluation. Remaining failures included a named restaurant absent from the catalogue and unavailable desserts under the requested budget.
 
+## Weather and physical microphone update
+
+Weather-aware recommendations use [Open-Meteo](https://open-meteo.com/) current weather for the six supported city centres. The demonstration uses the free non-commercial API without a key, caches results for ten minutes, and shares no user address or personal coordinates with the weather provider. Genie selects suitable real catalogue dishes for hot, cool, rainy or mild conditions, and explains the temperature, observation time and source. It keeps profile, allergy, budget, spice and delivery limits in force. Asking for recommendations leaves the cart unchanged. An explicit order prepares a preview, with the usual separate confirmation. If the weather service is unavailable, Genie states that and recommends food based on Indian local time.
+
+On 22 December, a real headed Edge browser with the physical microphone produced a native speech-recognition result containing the expected words spicy, vegetarian and food. The actual transcript automatically populated the message field without a recognition error. No audio recording was saved. The permitted microphone test is reproducible with physical_voice_smoke.py. Spoken-response event wiring was separately tested using simulated Hindi browser speech APIs.
+
+The fourth local fallback evaluation completed 37/40 official intents, zero observed constraint violations, 1.825 average tool calls, 505.7 ms mean latency and zero model cost (eval-results-v4.json). The 58 automated tests pass, including 13 additional weather cases for temperature categories, rain, city-only API requests, caching, outages and dietary/budget checks. The weather_smoke.py integration test checks real weather-based discovery, a safe cart preview and explicit confirmation.
+
 ## Latest reliability and usability update
 
 The third fallback evaluation completed 37/40 official intents with zero observed constraint violations, 1.825 average tool calls, 453.45 ms average latency and zero model API cost. See eval-results-v3.json. The regression suite now passes 45 tests. It covers explicit spice restrictions, malformed profiles and UI confirmation-state isolation in addition to earlier dietary and checkout tests.
 
 The agent handles greetings, cart inspection, order status and cancellation explicitly, even when the model is unavailable. Discovery requests can list matching dishes without modifying the cart. A per-user chat lock rejects overlapping turns. The commerce layer enforces spice preferences; the model receives Indian local time. The web interface provides quantity buttons, visible approval and decline controls, order cancellation, and responsive mobile layout. UI smoke tests verify checkout, cart edits and layout at 1440, 768 and 390 pixels.
 
-The independent MCP test, multi-turn Hinglish/group integration test and both checkout/group browser tests pass locally and against the live release. The high-value checkout test confirmed that a first approval does not create an order and a second explicit approval completes it. The simulated Hindi voice test verifies recognition event wiring, explicit send and spoken reply; physical microphone verification remains device-dependent. The third live evaluation completed 37/40 with zero observed violations, 2.05 average tool calls and 1,824.7 ms mean latency. See live-eval-results-v3.json for actual model usage; billing is unverified. See COMPETITION_CHECKLIST.md for a mapping to the official scoring rubric.
+The independent MCP test, multi-turn Hinglish/group integration test and both checkout/group browser tests pass locally and against the live release. The high-value checkout test confirmed that a first approval does not create an order and a second explicit approval completes it. The simulated Hindi voice test verifies recognition event wiring, explicit send and spoken reply; the physical microphone was subsequently verified in a real Edge browser. The third live evaluation completed 37/40 with zero observed violations, 2.05 average tool calls and 1,824.7 ms mean latency. See live-eval-results-v3.json for actual model usage; billing is unverified. See COMPETITION_CHECKLIST.md for a mapping to the official scoring rubric.
 
 ## Previous competition readiness update
 
@@ -58,13 +66,13 @@ Choose Group order to create a two-hour invitation. A friend opens the link, sig
 
 ### Additional features
 
-Genie remembers repeated and recent orders, can repeat a usual order subject to current safety rules, supports common Hinglish quantities and preferences even when the LLM is unavailable, and selects time-of-day suggestions in Asia/Kolkata. Browser voice input/output supports English (India) and Hindi when the browser supports the speech APIs. Weather recommendations are not implemented.
+Genie remembers repeated and recent orders, can repeat a usual order subject to current safety rules, supports common Hinglish quantities and preferences even when the LLM is unavailable, and selects time-of-day suggestions in Asia/Kolkata. Browser voice input/output supports English (India) and Hindi when the browser supports the speech APIs. Weather recommendations use live city-level conditions from Open-Meteo.
 
 ## Feature status
 
 - Implemented: profile and signup/login, catalogue, filters and ETA, cart, preview, confirmation, order status and cancellation, MCP, chat interface and agent tool calls.
 - Implemented with limitations: voice uses browser speech APIs, tool activity is streamed by SSE, model text deltas and tool activity are streamed when the provider is available; deterministic fallback returns an immediate complete response. Order events are streamed with polling as backup, and Hinglish also works with the fallback.
-- Verified public deployment and independent MCP client against the live URL. Sustained availability and future model quota remain dependent on free hosting limits. Group ordering and time-of-day recommendations are implemented. Weather recommendations are absent.
+- Verified public deployment and independent MCP client against the live URL. Sustained availability and future model quota remain dependent on free hosting limits. Group ordering and time-of-day recommendations are implemented. Weather recommendations are implemented.
 
 ## Neon setup
 

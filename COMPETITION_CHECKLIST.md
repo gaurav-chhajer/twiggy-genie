@@ -11,7 +11,7 @@ Deadline: 27 December 2026, 11:59 PM IST. Required public deployment through 31 
 | Guardrails | 15 | Deterministic profile, allergen, temporary budget, diet, spice and ETA checks, stale/expired confirmation rejection, injection descriptions omitted |
 | Evals | 10 | All 40 official intents executed locally and against deployed app, per-intent results and measured latency/token usage, additional regression tests |
 | Engineering | 10 | Public repository and live HTTPS, tests, README, architecture, AI usage, environment example, no known credentials in Git history |
-| Bonus | Up to 30 | Group invitations and guest safety, Hinglish fallback, local-time recommendations, browser speech input/output, live order events |
+| Bonus | Up to 30 | Group invitations and guest safety, Hinglish fallback, local-time and weather recommendations, browser speech input/output, live order events |
 
 This table maps implemented capabilities to the published scoring areas. The competition's actual points and ranking are determined by its evaluators.
 
@@ -32,9 +32,9 @@ The application asks for an alternative and does not invent a restaurant, alter 
 - Review README, architecture, AI usage and the evaluation reports.
 - Ensure no private environment files or credentials are included.
 - Complete genuine development activity across the required days.
-- Confirm microphone input/output with a supported browser and microphone. Headless automation covers UI, simulated Hindi recognition events and spoken-reply wiring; the physical microphone depends on the device/browser service.
+- Physical microphone verified in real Edge on 22 December: native recognition captured expected food terms and populated the input. Simulated Hindi voice input/output wiring also passed. Browser speech services remain device-dependent.
 - Prepare the short description and complete the 20-minute walkthrough personally within 48 hours of the invitation.
 
 See INTERVIEW_GUIDE.md for practice questions and an actual evaluated failure.
 
-The free Render service can sleep and the Groq/Neon free tiers impose usage limits. The deterministic fallback preserves normal catalogue search and safe ordering during model outages. Weather recommendations are not implemented; local-time recommendations satisfy the time-of-day option.
+The free Render service can sleep and the Groq/Neon free tiers impose usage limits. The deterministic fallback preserves normal catalogue search and safe ordering during model outages. Weather and local-time recommendations are implemented through the free non-commercial Open-Meteo API, with clear outage fallback and no relaxed dietary restrictions.

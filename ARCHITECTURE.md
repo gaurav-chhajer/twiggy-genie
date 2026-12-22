@@ -36,3 +36,7 @@ Model streaming reconstructs fragmented tool-call arguments before executing the
 ## Explicit intents and approval UI
 
 The agent serializes concurrent chat turns per authenticated token in the single service process. Greeting, cart inspection, order tracking and cancellation have explicit handling. The model cannot call cancellation or placement tools. The UI reads only preview total, expiry and approval stage from the authenticated cart endpoint, without exposing the confirmation identifier. Quantity edits invalidate the preview. The commerce service enforces explicit spice bounds in search and cart validation. Order SSE sends snapshots on status changes and heartbeats otherwise.
+
+## Weather-based discovery
+
+A weather-specific intent calls the free Open-Meteo current-conditions API using only the selected city centre. A ten-minute memory cache limits provider traffic. The response is validated and classified as rainy, hot, cool or mild. A small ordered list of meal categories guides MCP search; dietary, budget, spice and ETA constraints remain enforced by the commerce service. Suggestions are read-only unless the user explicitly orders. Weather outages switch to local-time suggestions with a clear notice. No personal address or precise location is transmitted to the provider. Weather data attribution: https://open-meteo.com/.
