@@ -4,10 +4,12 @@ Open-Meteo provides model-based current conditions. Only city-centre coordinates
 are sent, and the six supported cities share a short in-process cache.
 """
 import math
+import logging
+from email.utils import parsedate_to_datetime
 import re
 import time
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 import httpx
 from commerce import CITIES
@@ -17,7 +19,11 @@ from constraints import normalize
 SOURCE="https://open-meteo.com/"
 ENDPOINT="https://api.open-meteo.com/v1/forecast"
 _cache={}
+_met_cache={}
+_met_retry={}
 TTL=600
+MET_ENDPOINT="https://api.met.no/weatherapi/locationforecast/2.0/compact"
+LOG=logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class Weather:
@@ -26,6 +32,7 @@ class Weather:
     code: int
     precipitation: float
     observed_at: str
+    source: str = "Open-Meteo"
 
     @property
     def category(self):
@@ -37,6 +44,53 @@ class Weather:
 
 def weather_intent(message):
     return bool(re.search(r"\b(weather|mausam|baarish|barish|rainy|raining|hot day|cold day|chilly|heatwave)\b",normalize(message)))
+
+async def get_met_weather(city,client=None):
+    """Use MET Norway's global forecast when current-weather access fails.
+
+    Cache the forecast series for at least three hours, respecting Expires.
+    Select the point nearest the current time when using that cached series.
+    """
+    now=time.monotonic()
+    if _met_retry.get(city,0)>now:return None
+    entry=_met_cache.get(city)
+    if not entry or entry[0]<=now:
+        lat,lng=CITIES[city]
+        params={"lat":round(lat,4),"lon":round(lng,4)}
+        headers={"User-Agent":"TwiggyGenie/1.0 (https://github.com/gaurav-chhajer/twiggy-genie)"}
+        try:
+            if client is None:
+                async with httpx.AsyncClient(timeout=6) as session:
+                    response=await session.get(MET_ENDPOINT,params=params,headers=headers)
+            else:response=await client.get(MET_ENDPOINT,params=params,headers=headers)
+            response.raise_for_status()
+            series=response.json()["properties"]["timeseries"]
+            ttl=10800
+            if response.headers.get("Expires"):
+                expires=parsedate_to_datetime(response.headers["Expires"])
+                ttl=max(ttl,(expires-datetime.now(timezone.utc)).total_seconds())
+            entry=(now+ttl,series)
+            _met_cache[city]=entry
+        except (httpx.HTTPError,KeyError,ValueError,TypeError) as exc:
+            LOG.warning("MET Norway weather unavailable: %s",type(exc).__name__)
+            _met_retry[city]=now+300
+            return None
+    try:
+        utc=datetime.now(timezone.utc)
+        def timestamp(point):return datetime.fromisoformat(point["time"].replace("Z","+00:00"))
+        point=min(entry[1],key=lambda item:abs((timestamp(item)-utc).total_seconds()))
+        if abs((timestamp(point)-utc).total_seconds())>7200:return None
+        data=point["data"]
+        temp=float(data["instant"]["details"]["air_temperature"])
+        upcoming=data.get("next_1_hours",{})
+        symbol=upcoming.get("summary",{}).get("symbol_code","").lower()
+        precip=float(upcoming.get("details",{}).get("precipitation_amount",0))
+        if not math.isfinite(temp) or not -40<=temp<=60 or not math.isfinite(precip) or precip<0:return None
+        wet=any(word in symbol for word in ("rain","sleet","snow","thunder"))
+        local=timestamp(point).astimezone(ZoneInfo("Asia/Kolkata")).isoformat(timespec="minutes").split("+")[0]
+        return Weather(city,temp,63 if wet else 0,precip,local,"MET Norway forecast")
+    except (KeyError,ValueError,TypeError):
+        return None
 
 async def get_weather(city,client=None):
     if city not in CITIES:return None
@@ -62,9 +116,11 @@ async def get_weather(city,client=None):
         age=(datetime.now(ZoneInfo("Asia/Kolkata"))-observed).total_seconds()
         if age>7200 or age < -1800:raise ValueError("Observation is not current")
         result=Weather(city,t,code,rainfall,timestamp)
-    except (httpx.HTTPError,KeyError,ValueError,TypeError):
-        _cache[city]=(time.monotonic()+60,None)
-        return None
+    except (httpx.HTTPError,KeyError,ValueError,TypeError) as exc:
+        LOG.warning("Open-Meteo weather unavailable: %s",type(exc).__name__)
+        fallback_weather=await get_met_weather(city,client)
+        _cache[city]=(time.monotonic()+(TTL if fallback_weather else 60),fallback_weather)
+        return fallback_weather
     _cache[city]=(time.monotonic()+TTL,result)
     return result
 
@@ -81,7 +137,7 @@ async def weather_reply(message,profile,constraints,cart,invoke,fetcher=get_weat
     if weather:
         category=weather.category
         reason,terms=PREFERENCES[category]
-        intro=f"{weather.city} is currently about {weather.temperature:g} C with {category} conditions (Open-Meteo, {weather.observed_at.replace('T',' ')} IST). I'd suggest {reason}."
+        intro=f"{weather.city} is currently about {weather.temperature:g} C with {category} conditions ({weather.source}, {weather.observed_at.replace('T',' ')} IST). I'd suggest {reason}."
     else:
         hour=datetime.now(ZoneInfo("Asia/Kolkata")).hour
         meal="breakfast" if hour<11 else "lunch" if hour<16 else "snack" if hour<19 else "dinner"

@@ -11,7 +11,7 @@ with httpx.Client(base_url=BASE,timeout=100) as client:
         r.raise_for_status()
         return r.json()
     result=chat("Recommend food for today's weather under 300, no peanuts")
-    actual_weather="Open-Meteo" in result["reply"]
+    actual_weather=("Open-Meteo" in result["reply"] or "MET Norway" in result["reply"])
     assert actual_weather or "temporarily unavailable" in result["reply"]
     assert not result["cart"]["items"]
     assert all(t["name"]=="search_restaurants" for t in result["tool_calls"])

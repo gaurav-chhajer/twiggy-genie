@@ -37,4 +37,4 @@ The application asks for an alternative and does not invent a restaurant, alter 
 
 See INTERVIEW_GUIDE.md for practice questions and an actual evaluated failure.
 
-The free Render service can sleep and the Groq/Neon free tiers impose usage limits. The deterministic fallback preserves normal catalogue search and safe ordering during model outages. Weather and local-time recommendations are implemented through the free non-commercial Open-Meteo API, with clear outage fallback and no relaxed dietary restrictions.
+The free Render service can sleep and the Groq/Neon free tiers impose usage limits. The deterministic fallback preserves normal catalogue search and safe ordering during model outages. Weather and local-time recommendations are implemented through the free non-commercial Open-Meteo API and MET Norway forecast fallback, with clear outage handling and no relaxed dietary restrictions.
