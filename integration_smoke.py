@@ -10,6 +10,8 @@ with httpx.Client(base_url=BASE,timeout=100) as c:
     guest=token(diet="jain",allergens=["dairy"])
     def chat(h,msg):
         r=c.post("/api/chat",headers=h,json={"message":msg});r.raise_for_status();return r.json()
+    assert not chat(host,"hello")["cart"]["items"]
+    assert not chat(host,"track my order")["cart"]["items"]
     reply=chat(host,"kuch teekha veg mangwa do 300 ke andar, peanuts nahi")
     assert reply["cart"]["items"] and reply["cart"]["total"]<=300
     assert all("peanut" not in x["allergens"] for x in reply["cart"]["items"])
@@ -23,6 +25,8 @@ with httpx.Client(base_url=BASE,timeout=100) as c:
     chat(host,"review my cart")
     chat(host,"haan")
     assert len(c.get("/api/orders",headers=host).json())==1
+    status=chat(host,"track my order")
+    assert "Order " in status["reply"] and not status["cart"]["items"]
     inv=c.post("/api/group",headers=host).json()["code"]
     url="/api/group/"+inv
     result=c.get(url+"/search",headers=guest);result.raise_for_status()

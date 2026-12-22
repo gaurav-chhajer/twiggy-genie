@@ -17,6 +17,8 @@ async def fallback(message,p,cart,invoke,constraints=None):
     budget=c.get("max_total",p["budget"])
     max_eta=c.get("max_eta")
     items=cart["items"]
+    if re.match(r"^(how (do|can) i|what can you|help me understand)\b",t):
+        return "Tell me your food preferences and budget. I can search dishes, prepare a cart and wait for your confirmation before ordering."
     if re.fullmatch(r"\s*(yes|confirm|haan|han|ha|yes please)[.!\s]*",t):
         return "There is no pending order preview. What would you like to order?"
     if re.search(r"\b(review|preview|checkout)\b",t):
@@ -29,6 +31,9 @@ async def fallback(message,p,cart,invoke,constraints=None):
         result=await invoke("update_cart_item",{"dish_id":item["id"],"quantity":q})
         if result.get("error"): return result["error"]+". Would you like a different quantity?"
         return describe(await invoke("preview_order",{}))
+    if re.search(r"\b(clear|empty)\b.*\bcart\b",t):
+        await invoke("clear_cart",{})
+        return "Your cart is empty."
     if re.search(r"\b(remove|delete)\b",t) and items:
         matches=[i for i in items if i["name"].lower().split(" (")[0] in t]
         if len(items)==1: matches=items
@@ -76,6 +81,13 @@ async def fallback(message,p,cart,invoke,constraints=None):
         if "lunch" in t:time_label="lunch"
         if "dinner" in t:time_label="dinner"
         query={"breakfast":"dosa","lunch":"rice","snack":"wrap","dinner":"biryani"}[time_label]
+    if not query:
+        # Match catalogue dish names as complete phrases for unfamiliar dishes.
+        names={d["name"].lower().split(" (")[0] for d in dishes.values()}
+        query=next((name for name in sorted(names,key=lambda n:(-len(n),n)) if re.search(r"\b"+re.escape(name)+r"\b",search_text)),None)
+    food_intent=bool(query or extract(message) or re.search(r"\b(food|meal|lunch|dinner|breakfast|snack|spicy|hungry|order|get me|want|recommend|suggest|jain|vegetarian|veg|chinese)\b",t))
+    if not food_intent:
+        return "I can search dishes, manage your cart and track orders. What would you like to eat?"
     if query:args["query"]=query
     matches=await invoke("search_restaurants",args)
     alternative=False
@@ -91,7 +103,10 @@ async def fallback(message,p,cart,invoke,constraints=None):
         return "I couldn't find a dish meeting those restrictions. Would you like to try another cuisine or adjust the budget or delivery time?"
     if "light" in t:candidates.sort(key=lambda d:d["price"])
     selected=candidates[0]
-    replacement={i["id"]:i["quantity"] for i in items if original and i["id"]!=original["id"]}
+    if re.match(r"^(show|list|search|find|browse)\b",t) and not re.search(r"\b(order|add)\b",t):
+        choices="\n".join(f"- {d['name']} from {d['restaurant_name']}: Rs. {d['price']}, {d['eta_minutes']} min" for d in candidates[:3])
+        return "Here are matching dishes:\n"+choices+"\nWhich one would you like to add?"
+    replacement={i["id"]:i["quantity"] for i in items if (original and i["id"]!=original["id"]) or (not original and re.search(r"\b(add|also|another)\b",t))}
     replacement[selected["id"]]=replacement.get(selected["id"],0)+q
     added=await invoke("replace_cart",{"items":replacement})
     if added.get("error"):return added["error"]+". Your existing cart is unchanged. Would you like another option?"

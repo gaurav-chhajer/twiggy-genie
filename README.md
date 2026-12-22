@@ -32,7 +32,15 @@ The six commerce tests passed locally. An independent MCP SDK client initialized
 
 The 40-intent fallback-only run on 21 December measured 37/40 successes (92.5%), zero observed constraint violations, 1.775 average tool calls and 746.675 ms average latency. Fallback model cost was $0 because no model API was used. See eval-results.json. A prior mixed Groq/fallback run achieved 30/40; provider rate limits and unavailable catalogue dishes affected that run. A separate live Render run completed all 40 official intents with 37/40 successful, zero observed constraint violations, 2.0 average tool calls and 1674.6 ms average latency. Provider billing cost is unverified for this mixed model/fallback run. See live-eval-results.json for measured token usage and per-case results. These are our evaluation results, not the competition's hidden evaluation. Remaining failures included a named restaurant absent from the catalogue and unavailable desserts under the requested budget.
 
-## Competition readiness update
+## Latest reliability and usability update
+
+The third fallback evaluation completed 37/40 official intents with zero observed constraint violations, 1.825 average tool calls, 453.45 ms average latency and zero model API cost. See eval-results-v3.json. The regression suite now passes 45 tests. It covers explicit spice restrictions, malformed profiles and UI confirmation-state isolation in addition to earlier dietary and checkout tests.
+
+The agent handles greetings, cart inspection, order status and cancellation explicitly, even when the model is unavailable. Discovery requests can list matching dishes without modifying the cart. A per-user chat lock rejects overlapping turns. The commerce layer enforces spice preferences; the model receives Indian local time. The web interface provides quantity buttons, visible approval and decline controls, order cancellation, and responsive mobile layout. UI smoke tests verify checkout and layout at 1440, 768 and 390 pixels.
+
+The independent MCP test, multi-turn Hinglish/group integration test and both checkout/group browser tests pass against the local release. See COMPETITION_CHECKLIST.md for a mapping to the official scoring rubric.
+
+## Previous competition readiness update
 
 The 22 December local fallback evaluation is recorded in eval-results-v2.json: 37/40 successful, zero observed violations, 1.825 average tool calls, 563.025 ms average latency, and zero model API cost. Three strict scoring failures are preserved rather than counted as successes: Spice House 7 is absent from the catalogue, and neither Mumbai nor Hyderabad has a tree-nut-safe vegetarian dessert under Rs. 150. The agent asks for a permitted alternative.
 

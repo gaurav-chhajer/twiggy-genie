@@ -27,6 +27,10 @@ def extract(message):
     if allergens: result["allergens"]=allergens
     if re.search(r"\bjain\b",t): result["diet"]="jain"
     elif re.search(r"\b(?:veg|vegetarian|shakahari)\b",t) and not re.search(r"\bnon[- ]?veg\b",t): result["diet"]="veg"
+    if re.search(r"\b(less spicy|mild|not spicy|no spice|low spice)\b",t):
+        result["max_spice"]=2
+    elif re.search(r"\b(spicy|hot food)\b",t):
+        result["min_spice"]=4
     eta=ETA.search(t)
     if eta: result["max_eta"]=int(eta[1] or eta[2])
     # Remove delivery time spans before interpreting money amounts.
@@ -39,8 +43,14 @@ def apply_constraints(p,s,message):
     c=s.setdefault("constraints",{})
     if "allergens" in new: new["allergens"]=sorted(set(c.get("allergens",[]))|set(new["allergens"]))
     if c.get("diet")=="jain" and new.get("diet")=="veg": new["diet"]="jain"
-    if any(c.get(k)!=v for k,v in new.items()):
-        c.update(new)
+    # A new explicit spice preference supersedes the prior spice range.
+    original=c.copy()
+    if "min_spice" in new and "max_spice" in c:
+        c.pop("max_spice")
+    if "max_spice" in new and "min_spice" in c:
+        c.pop("min_spice")
+    c.update(new)
+    if c!=original:
         s["version"]+=1
         s["preview"]=None
 

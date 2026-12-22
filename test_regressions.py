@@ -10,7 +10,7 @@ def run(t,name,**kw):return access(t,TOOLS[name],kw)
 def pick(t,**kw):return run(t,"search_restaurants",**kw)["dishes"][0]
 
 @pytest.mark.parametrize("message,expected",[
-    ("kuch teekha veg mangwa do 300 ke andar, peanuts nahi",{"diet":"veg","max_total":300,"allergens":["peanut"]}),
+    ("kuch teekha veg mangwa do 300 ke andar, peanuts nahi",{"diet":"veg","max_total":300,"allergens":["peanut"],"min_spice":4}),
     ("under 250 in 30 minutes without dairy",{"max_total":250,"max_eta":30,"allergens":["dairy"]}),
     ("Jain food, gluten free",{"diet":"jain","allergens":["gluten"]}),
     ("non veg chicken",{}),
@@ -125,3 +125,29 @@ def test_injected_catalogue_never_reaches_tools(restaurant_id):
     assert all(d["veg_type"]=="veg" and "peanut" not in d["allergens"] for d in menu["dishes"])
     results=run(t,"search_restaurants",query=restaurant["name"],limit=100)
     assert all("description" not in r for r in results["restaurants"])
+
+def test_spice_constraints_enforced_on_direct_cart_insertion():
+    t=user()
+    access(t,apply_constraints,{"message":"order something spicy"})
+    result=run(t,"search_restaurants",limit=100)
+    assert result["dishes"] and all(d["spice_level"]>=4 for d in result["dishes"])
+    mild=next(d for d in dishes.values() if d["spice_level"]<4 and restaurants[d["restaurant_id"]]["city"]=="Bengaluru" and restaurants[d["restaurant_id"]]["is_open"] and d["veg_type"]=="veg")
+    with pytest.raises(Rejected):run(t,"add_to_cart",dish_id=mild["id"])
+    access(t,apply_constraints,{"message":"something less spicy"})
+    assert all(d["spice_level"]<=2 for d in run(t,"search_restaurants",limit=100)["dishes"])
+
+def test_ui_checkout_state_does_not_leak_confirmation_id():
+    from app import cart_for_ui
+    t=user()
+    d=pick(t)
+    run(t,"add_to_cart",dish_id=d["id"])
+    run(t,"preview_order")
+    ui=access(t,cart_for_ui)
+    assert ui["pending_confirmation"]["total"]==ui["total"]
+    assert "confirmation_id" not in ui["pending_confirmation"]
+    run(t,"clear_cart")
+    assert access(t,cart_for_ui)["pending_confirmation"] is None
+
+@pytest.mark.parametrize("data",[None,[],{"allergens":[{}]},{"budget":True},{"budget":float("inf")},{"lat":"bad"}])
+def test_malformed_profile_rejected(data):
+    with pytest.raises(Rejected):profile(data)

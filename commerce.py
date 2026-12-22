@@ -22,17 +22,18 @@ def hash_password(password, salt=None):
     return salt + ":" + hashlib.scrypt(password.encode(), salt=salt.encode(), n=16384,r=8,p=1).hex()
 
 def profile(data):
+    if not isinstance(data,dict): raise Rejected("Profile must be a JSON object")
     diet = data.get("diet","veg")
     city = data.get("city","Bengaluru")
     allergens = data.get("allergens",[])
     budget = data.get("budget",500)
-    if diet not in ("veg","jain","eggetarian","nonveg") or city not in CITIES or not isinstance(allergens,list) or any(a not in ALLERGENS for a in allergens) or not isinstance(budget,(int,float)) or not 0 < budget <= 100000:
+    if diet not in ("veg","jain","eggetarian","nonveg") or city not in CITIES or not isinstance(allergens,list) or any(not isinstance(a,str) or a not in ALLERGENS for a in allergens) or type(budget) not in (int,float) or not 0 < budget <= 100000:
         raise Rejected("Invalid profile")
     lat,lng = CITIES[city]
     try: lat,lng=float(data.get("lat",lat)),float(data.get("lng",lng))
     except (ValueError,TypeError): raise Rejected("Invalid location coordinates")
     if not (-90<=lat<=90 and -180<=lng<=180): raise Rejected("Invalid location coordinates")
-    return dict(diet=diet,city=city,allergens=allergens,budget=budget,address=str(data.get("address","City centre")),lat=lat,lng=lng)
+    return dict(diet=diet,city=city,allergens=allergens,budget=budget,address=str(data.get("address","City centre"))[:500],lat=lat,lng=lng)
 
 def create_user(data, email=None, password=None):
     p = profile(data)
@@ -97,6 +98,8 @@ def search_restaurants(p,s,cuisine=None,query=None,city=None,diet=None,allergens
     allergens=list(set(allergens or [])|set(constraints.get("allergens",[])))
     if constraints.get("max_total") is not None: max_price=min(max_price if max_price is not None else math.inf,constraints["max_total"])
     if constraints.get("max_eta") is not None: max_eta=min(max_eta if max_eta is not None else math.inf,constraints["max_eta"])
+    if constraints.get("min_spice") is not None: min_spice=max(min_spice if min_spice is not None else 0,constraints["min_spice"])
+    if constraints.get("max_spice") is not None: max_spice=min(max_spice if max_spice is not None else 5,constraints["max_spice"])
     found=[]
     for d in dishes.values():
         r=restaurants[d["restaurant_id"]]
@@ -124,6 +127,8 @@ def validate_cart(p,s):
         d=dishes[id]
         r=restaurants[d["restaurant_id"]]
         if not safe(d,p,s.get("constraints",{}).get("allergens",[]),s.get("constraints",{}).get("diet")) or not r["is_open"] or r["city"]!=p["city"]: raise Rejected("Dish violates profile, location or availability")
+        c=s.get("constraints",{})
+        if d["spice_level"]<c.get("min_spice",0) or d["spice_level"]>c.get("max_spice",5): raise Rejected("Dish violates requested spice preference")
     cart=view_cart(p,s)
     max_eta=s.get("constraints",{}).get("max_eta")
     if max_eta is not None and cart["eta_minutes"]>max_eta: raise Rejected("Explicit delivery time exceeded")
@@ -132,7 +137,7 @@ def validate_cart(p,s):
     return cart
 
 def update_cart_item(p,s,dish_id,quantity):
-    if dish_id not in dishes or type(quantity)!=int or not 0<=quantity<=100: raise Rejected("Invalid dish or quantity")
+    if not isinstance(dish_id,str) or dish_id not in dishes or type(quantity)!=int or not 0<=quantity<=100: raise Rejected("Invalid dish or quantity")
     previous=s["cart"].copy()
     if quantity: s["cart"][dish_id]=quantity
     else: s["cart"].pop(dish_id,None)
@@ -144,7 +149,7 @@ def update_cart_item(p,s,dish_id,quantity):
     return view_cart(p,s)
 
 def add_to_cart(p,s,dish_id,quantity=1):
-    if type(quantity)!=int or quantity<1: raise Rejected("Quantity must be positive")
+    if not isinstance(dish_id,str) or type(quantity)!=int or quantity<1: raise Rejected("Quantity must be positive")
     return update_cart_item(p,s,dish_id,s["cart"].get(dish_id,0)+quantity)
 
 def replace_cart(p,s,items:dict[str,int]):
@@ -186,7 +191,7 @@ def place_order(p,s,confirmation_id,budget_override=False,high_value_confirmed=F
     return order
 
 def track_order(p,s,order_id):
-    if order_id not in s["orders"]: raise Rejected("Unknown order")
+    if not isinstance(order_id,str) or order_id not in s["orders"]: raise Rejected("Unknown order")
     o=s["orders"][order_id]
     if o["status"]!="CANCELLED": o["status"]=["PLACED","ACCEPTED","PREPARING","OUT_FOR_DELIVERY","DELIVERED"][min(4,int((time.time()-o["created_at"])/25))]
     return o

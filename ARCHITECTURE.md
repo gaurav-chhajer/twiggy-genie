@@ -32,3 +32,7 @@ The group_invites table holds only an invitation hash, owner ID and timestamp. A
 Temporary constraints are extracted before tool calls and checked again during search, menu, cart and placement. A changed constraint invalidates the current confirmation. Atomic replace_cart rolls back incompatible replacements. New conversation resets temporary constraints and pending previews while preserving cart items. Successful checkout clears temporary request constraints.
 
 Model streaming reconstructs fragmented tool-call arguments before executing the MCP tool. The web client displays generated text deltas, resets incomplete text when a tool is called, and replaces it with the final response. The local fallback uses deterministic catalogue search and actual MCP operations when the provider is unavailable.
+
+## Explicit intents and approval UI
+
+The agent serializes concurrent chat turns per authenticated token in the single service process. Greeting, cart inspection, order tracking and cancellation have explicit handling. The model cannot call cancellation or placement tools. The UI reads only preview total, expiry and approval stage from the authenticated cart endpoint, without exposing the confirmation identifier. Quantity edits invalidate the preview. The commerce service enforces explicit spice bounds in search and cart validation. Order SSE sends snapshots on status changes and heartbeats otherwise.
