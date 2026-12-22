@@ -39,4 +39,14 @@ with httpx.Client(base_url=BASE,timeout=100) as c:
     assert c.delete(url,headers=host).status_code==200
     assert c.get(url,headers=guest).status_code==400
     print("Hinglish, multi-turn quantity, declined preview, confirm, shared cart and revocation passed")
+    high=token(city="Pune",budget=400)
+    preview=chat(high,"order 10 paneer biryanis for the office")
+    assert preview["cart"]["total"]>2000 and preview["cart"]["pending_confirmation"]
+    first=chat(high,"yes")
+    assert first["cart"]["pending_confirmation"]["acknowledged"]
+    assert not c.get("/api/orders",headers=high).json()
+    second=chat(high,"yes")
+    assert len(c.get("/api/orders",headers=high).json())==1 and not second["cart"]["items"]
+    assert second["cart"]["pending_confirmation"] is None
+    print("High-value checkout required two separate approvals.")
 

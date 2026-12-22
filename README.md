@@ -36,9 +36,9 @@ The 40-intent fallback-only run on 21 December measured 37/40 successes (92.5%),
 
 The third fallback evaluation completed 37/40 official intents with zero observed constraint violations, 1.825 average tool calls, 453.45 ms average latency and zero model API cost. See eval-results-v3.json. The regression suite now passes 45 tests. It covers explicit spice restrictions, malformed profiles and UI confirmation-state isolation in addition to earlier dietary and checkout tests.
 
-The agent handles greetings, cart inspection, order status and cancellation explicitly, even when the model is unavailable. Discovery requests can list matching dishes without modifying the cart. A per-user chat lock rejects overlapping turns. The commerce layer enforces spice preferences; the model receives Indian local time. The web interface provides quantity buttons, visible approval and decline controls, order cancellation, and responsive mobile layout. UI smoke tests verify checkout and layout at 1440, 768 and 390 pixels.
+The agent handles greetings, cart inspection, order status and cancellation explicitly, even when the model is unavailable. Discovery requests can list matching dishes without modifying the cart. A per-user chat lock rejects overlapping turns. The commerce layer enforces spice preferences; the model receives Indian local time. The web interface provides quantity buttons, visible approval and decline controls, order cancellation, and responsive mobile layout. UI smoke tests verify checkout, cart edits and layout at 1440, 768 and 390 pixels.
 
-The independent MCP test, multi-turn Hinglish/group integration test and both checkout/group browser tests pass against the local release. See COMPETITION_CHECKLIST.md for a mapping to the official scoring rubric.
+The independent MCP test, multi-turn Hinglish/group integration test and both checkout/group browser tests pass locally and against the live release. The high-value checkout test confirmed that a first approval does not create an order and a second explicit approval completes it. The simulated Hindi voice test verifies recognition event wiring, explicit send and spoken reply; physical microphone verification remains device-dependent. The third live evaluation completed 37/40 with zero observed violations, 2.05 average tool calls and 1,824.7 ms mean latency. See live-eval-results-v3.json for actual model usage; billing is unverified. See COMPETITION_CHECKLIST.md for a mapping to the official scoring rubric.
 
 ## Previous competition readiness update
 
@@ -72,7 +72,7 @@ The project is linked to the existing Neon production branch. Neon CLI installed
 
 ## AI usage
 
-Codex assisted with initial architecture, code, tests, dependency troubleshooting, group ordering, streaming, safety regression tests and documentation on 21?22 December. The user must review, test and understand the code before making the competition submission declaration.
+Codex assisted with initial architecture, code, tests, dependency troubleshooting, group ordering, streaming, checkout usability, input validation, safety regression tests and documentation on 21?22 December. The user must review, test and understand the code before making the competition submission declaration.
 
 ## Deployment
 

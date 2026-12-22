@@ -32,7 +32,7 @@ The application asks for an alternative and does not invent a restaurant, alter 
 - Review README, architecture, AI usage and the evaluation reports.
 - Ensure no private environment files or credentials are included.
 - Complete genuine development activity across the required days.
-- Confirm microphone input/output with a supported browser and microphone. Headless automation covers the UI and typed-text journey; the physical microphone depends on the device/browser service.
+- Confirm microphone input/output with a supported browser and microphone. Headless automation covers UI, simulated Hindi recognition events and spoken-reply wiring; the physical microphone depends on the device/browser service.
 - Prepare the short description and complete the 20-minute walkthrough personally within 48 hours of the invitation.
 
 See INTERVIEW_GUIDE.md for practice questions and an actual evaluated failure.
