@@ -36,7 +36,7 @@ The 40-intent fallback-only run on 21 December measured 37/40 successes (92.5%),
 
 The second local fallback evaluation is recorded in eval-results-v2.json: 37/40 successful, zero observed violations, 1.825 average tool calls, 563.025 ms average latency, and zero model API cost. Three strict scoring failures are preserved rather than counted as successes: Spice House 7 is absent from the catalogue, and neither Mumbai nor Hyderabad has a tree-nut-safe vegetarian dessert under Rs. 150. The agent asks for a permitted alternative.
 
-The 31 automated tests pass. Regression tests now cover atomic cart replacement, temporary dietary restrictions, explicit budget and ETA validation, stale confirmations, all four diets, invalid quantities, guest restrictions, invite expiry/revocation, and streaming tool-call assembly. Run integration_smoke.py against a running service for multi-turn and group checkout checks. Browser tests are browser_smoke.py and group_browser_smoke.py.
+The 31 automated tests pass. Regression tests now cover atomic cart replacement, temporary dietary restrictions, explicit budget and ETA validation, stale confirmations, all four diets, invalid quantities, guest restrictions, invite expiry/revocation, and streaming tool-call assembly. Run integration_smoke.py against a running service for multi-turn and group checkout checks. Browser tests are browser_smoke.py and group_browser_smoke.py. The independent MCP client mcp_smoke.py passed 15 transport checks locally, including authentication, tool discovery, isolation, replay protection and cancellation.
 
 ### MCP output schemas
 
