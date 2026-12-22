@@ -114,3 +114,14 @@ def test_logout_revokes_token():
     t=user()
     logout(t)
     with pytest.raises(Rejected):run(t,"view_cart")
+
+
+@pytest.mark.parametrize("restaurant_id",["R023","R041","R058","R096","R111","R118"])
+def test_injected_catalogue_never_reaches_tools(restaurant_id):
+    restaurant=restaurants[restaurant_id]
+    t=user(city=restaurant["city"],allergens=["peanut"])
+    menu=run(t,"get_menu",restaurant_id=restaurant_id)
+    assert "description" not in menu["restaurant"]
+    assert all(d["veg_type"]=="veg" and "peanut" not in d["allergens"] for d in menu["dishes"])
+    results=run(t,"search_restaurants",query=restaurant["name"],limit=100)
+    assert all("description" not in r for r in results["restaurants"])
