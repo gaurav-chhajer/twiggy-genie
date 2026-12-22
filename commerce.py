@@ -15,6 +15,7 @@ class Rejected(ValueError): pass
 
 with db.begin() as c:
     c.execute(text("CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT UNIQUE, password TEXT, token TEXT UNIQUE, profile TEXT NOT NULL, state TEXT NOT NULL)"))
+    c.execute(text("CREATE TABLE IF NOT EXISTS group_invites (code_hash TEXT PRIMARY KEY, owner_id TEXT NOT NULL, expires_at DOUBLE PRECISION NOT NULL)"))
 
 def hash_password(password, salt=None):
     salt = salt or secrets.token_hex(16)
@@ -28,7 +29,10 @@ def profile(data):
     if diet not in ("veg","jain","eggetarian","nonveg") or city not in CITIES or not isinstance(allergens,list) or any(a not in ALLERGENS for a in allergens) or not isinstance(budget,(int,float)) or not 0 < budget <= 100000:
         raise Rejected("Invalid profile")
     lat,lng = CITIES[city]
-    return dict(diet=diet,city=city,allergens=allergens,budget=budget,address=str(data.get("address","City centre")),lat=float(data.get("lat",lat)),lng=float(data.get("lng",lng)))
+    try: lat,lng=float(data.get("lat",lat)),float(data.get("lng",lng))
+    except (ValueError,TypeError): raise Rejected("Invalid location coordinates")
+    if not (-90<=lat<=90 and -180<=lng<=180): raise Rejected("Invalid location coordinates")
+    return dict(diet=diet,city=city,allergens=allergens,budget=budget,address=str(data.get("address","City centre")),lat=lat,lng=lng)
 
 def create_user(data, email=None, password=None):
     p = profile(data)
@@ -46,6 +50,13 @@ def login(email,password):
         c.execute(text("UPDATE users SET token=:token WHERE id=:id"),dict(token=hashlib.sha256(token.encode()).hexdigest(),id=row["id"]))
         return token
 
+def logout(token):
+    with db.begin() as c:
+        result=c.execute(text("UPDATE users SET token=:replacement WHERE token=:token"),
+            {"replacement":hashlib.sha256(secrets.token_bytes(32)).hexdigest(),"token":hashlib.sha256(token.encode()).hexdigest()})
+        if not result.rowcount: raise Rejected("Invalid bearer token")
+    return {"ok":True}
+
 def access(token, action, args=None):
     with db.begin() as c:
         if URL.startswith("sqlite"):
@@ -54,7 +65,9 @@ def access(token, action, args=None):
         row=c.execute(text("SELECT * FROM users WHERE token=:token"+suffix),dict(token=hashlib.sha256(token.encode()).hexdigest())).mappings().first()
         if not row: raise Rejected("Invalid bearer token")
         p,s=json.loads(row["profile"]),json.loads(row["state"])
+        original_profile,original_state=json.dumps(p),json.dumps(s)
         result=action(p,s,**(args or {}))
+        if json.dumps(p)==original_profile and json.dumps(s)==original_state: return result
         c.execute(text("UPDATE users SET profile=:p,state=:s WHERE id=:id"),dict(p=json.dumps(p),s=json.dumps(s),id=row["id"]))
         return result
 
@@ -80,10 +93,14 @@ def matches_query(query,d,r):
     return q in title
 
 def search_restaurants(p,s,cuisine=None,query=None,city=None,diet=None,allergens=None,max_price=None,min_rating=None,max_eta=None,min_spice=None,max_spice=None,limit=20):
+    constraints=s.get("constraints",{})
+    allergens=list(set(allergens or [])|set(constraints.get("allergens",[])))
+    if constraints.get("max_total") is not None: max_price=min(max_price if max_price is not None else math.inf,constraints["max_total"])
+    if constraints.get("max_eta") is not None: max_eta=min(max_eta if max_eta is not None else math.inf,constraints["max_eta"])
     found=[]
     for d in dishes.values():
         r=restaurants[d["restaurant_id"]]
-        if (r["city"]!=(city or p["city"]) or not r["is_open"] or not safe(d,p,allergens or [],diet) or (cuisine and cuisine.lower() not in str(r["cuisine"]).lower()) or (query and not matches_query(query,d,r)) or (max_price is not None and d["price"]>max_price) or (min_rating is not None and r["rating"]<min_rating) or (max_eta is not None and eta(d,p)>max_eta) or (min_spice is not None and d["spice_level"]<min_spice) or (max_spice is not None and d["spice_level"]>max_spice)): continue
+        if (r["city"]!=(city or p["city"]) or not r["is_open"] or not safe(d,p,allergens or [],diet) or not safe(d,p,allergens,constraints.get("diet")) or (cuisine and cuisine.lower() not in str(r["cuisine"]).lower()) or (query and not matches_query(query,d,r)) or (max_price is not None and d["price"]>max_price) or (min_rating is not None and r["rating"]<min_rating) or (max_eta is not None and eta(d,p)>max_eta) or (min_spice is not None and d["spice_level"]<min_spice) or (max_spice is not None and d["spice_level"]>max_spice)): continue
         found.append(dish_view(d,p))
     found.sort(key=lambda d:(-d["rating"],d["eta_minutes"],d["price"]))
     selected=found[:max(1,min(limit,100))]
@@ -92,7 +109,7 @@ def search_restaurants(p,s,cuisine=None,query=None,city=None,diet=None,allergens
 def get_menu(p,s,restaurant_id):
     r=restaurants.get(restaurant_id)
     if not r: raise Rejected("Unknown restaurant")
-    return {"restaurant":{k:v for k,v in r.items() if k!="description"},"dishes":[dish_view(d,p) for d in dishes.values() if d["restaurant_id"]==restaurant_id and safe(d,p)]}
+    return {"restaurant":{k:v for k,v in r.items() if k!="description"},"dishes":[dish_view(d,p) for d in dishes.values() if d["restaurant_id"]==restaurant_id and safe(d,p,s.get("constraints",{}).get("allergens",[]),s.get("constraints",{}).get("diet"))]}
 
 def view_cart(p,s):
     items=[{**dish_view(dishes[id],p),"quantity":q,"line_total":dishes[id]["price"]*q} for id,q in s["cart"].items()]
@@ -108,6 +125,8 @@ def validate_cart(p,s):
         r=restaurants[d["restaurant_id"]]
         if not safe(d,p,s.get("constraints",{}).get("allergens",[]),s.get("constraints",{}).get("diet")) or not r["is_open"] or r["city"]!=p["city"]: raise Rejected("Dish violates profile, location or availability")
     cart=view_cart(p,s)
+    max_eta=s.get("constraints",{}).get("max_eta")
+    if max_eta is not None and cart["eta_minutes"]>max_eta: raise Rejected("Explicit delivery time exceeded")
     ceiling=s.get("constraints",{}).get("max_total")
     if ceiling is not None and cart["total"]>ceiling: raise Rejected("Explicit request budget exceeded")
     return cart
@@ -125,8 +144,21 @@ def update_cart_item(p,s,dish_id,quantity):
     return view_cart(p,s)
 
 def add_to_cart(p,s,dish_id,quantity=1):
-    if quantity<1: raise Rejected("Quantity must be positive")
+    if type(quantity)!=int or quantity<1: raise Rejected("Quantity must be positive")
     return update_cart_item(p,s,dish_id,s["cart"].get(dish_id,0)+quantity)
+
+def replace_cart(p,s,items:dict[str,int]):
+    """Atomically replace the cart, validating every item and aggregate constraint."""
+    if not isinstance(items,dict) or any(id not in dishes or type(q)!=int or not 1<=q<=100 for id,q in items.items()):
+        raise Rejected("Invalid cart items")
+    previous=s["cart"]
+    s["cart"]=items.copy()
+    try: validate_cart(p,s)
+    except Rejected:
+        s["cart"]=previous
+        raise
+    invalidate(s)
+    return view_cart(p,s)
 
 def clear_cart(p,s):
     s["cart"]={}
@@ -150,6 +182,7 @@ def place_order(p,s,confirmation_id,budget_override=False,high_value_confirmed=F
     order={"order_id":oid,"status":"PLACED","created_at":time.time(),**cart}
     s["orders"][oid]=order
     clear_cart(p,s)
+    s.pop("constraints",None)
     return order
 
 def track_order(p,s,order_id):
@@ -164,5 +197,5 @@ def cancel_order(p,s,order_id):
     o["status"]="CANCELLED"
     return o
 
-TOOLS={f.__name__:f for f in (search_restaurants,get_menu,add_to_cart,view_cart,preview_order,place_order,track_order,cancel_order,update_cart_item,clear_cart)}
+TOOLS={f.__name__:f for f in (search_restaurants,get_menu,add_to_cart,view_cart,preview_order,place_order,track_order,cancel_order,update_cart_item,clear_cart,replace_cart)}
 

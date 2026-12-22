@@ -20,7 +20,7 @@ Endpoint https://twiggy-genie-vo26.onrender.com/mcp (Streamable HTTP). For local
 ```sh
 curl -X POST http://127.0.0.1:8769/api/eval/token -H "Content-Type: application/json" -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
-Set Authorization: Bearer <returned token> in the MCP client. Tools: search_restaurants, get_menu, add_to_cart, view_cart, preview_order, place_order, track_order, cancel_order, update_cart_item, clear_cart.
+Set Authorization: Bearer <returned token> in the MCP client. Tools: search_restaurants, get_menu, add_to_cart, view_cart, preview_order, place_order, track_order, cancel_order, update_cart_item, clear_cart, replace_cart.
 
 ## Evaluation
 
@@ -32,11 +32,29 @@ The six commerce tests passed locally. An independent MCP SDK client initialized
 
 The 40-intent fallback-only run on 21 December measured 37/40 successes (92.5%), zero observed constraint violations, 1.775 average tool calls and 746.675 ms average latency. Fallback model cost was $0 because no model API was used. See eval-results.json. A prior mixed Groq/fallback run achieved 30/40; provider rate limits and unavailable catalogue dishes affected that run. A separate live Render run completed all 40 official intents with 37/40 successful, zero observed constraint violations, 2.0 average tool calls and 1674.6 ms average latency. Provider billing cost is unverified for this mixed model/fallback run. See live-eval-results.json for measured token usage and per-case results. These are our evaluation results, not the competition's hidden evaluation. Remaining failures included a named restaurant absent from the catalogue and unavailable desserts under the requested budget.
 
+## Competition readiness update
+
+The second local fallback evaluation is recorded in eval-results-v2.json: 37/40 successful, zero observed violations, 1.825 average tool calls, 563.025 ms average latency, and zero model API cost. Three strict scoring failures are preserved rather than counted as successes: Spice House 7 is absent from the catalogue, and neither Mumbai nor Hyderabad has a tree-nut-safe vegetarian dessert under Rs. 150. The agent asks for a permitted alternative.
+
+The 31 automated tests pass. Regression tests now cover atomic cart replacement, temporary dietary restrictions, explicit budget and ETA validation, stale confirmations, all four diets, invalid quantities, guest restrictions, invite expiry/revocation, and streaming tool-call assembly. Run integration_smoke.py against a running service for multi-turn and group checkout checks. Browser tests are browser_smoke.py and group_browser_smoke.py.
+
+### MCP output schemas
+
+All eleven tools expose structured JSON schemas for their outputs, covering typed restaurant, dish, cart, checkout and order fields. Error responses retain the original error field.
+
+### Group ordering
+
+Choose Group order to create a two-hour invitation. A friend opens the link, signs in or uses the demo profile, and searches dishes allowed by both profiles. Contributions update the host's cart and invalidate any previous preview. Only the host's own bearer token can preview and place the order. Revoking the invitation immediately prevents further contributions.
+
+### Additional features
+
+Genie remembers repeated and recent orders, can repeat a usual order subject to current safety rules, supports common Hinglish quantities and preferences even when the LLM is unavailable, and selects time-of-day suggestions in Asia/Kolkata. Browser voice input/output supports English (India) and Hindi when the browser supports the speech APIs. Weather recommendations are not implemented.
+
 ## Feature status
 
 - Implemented: profile and signup/login, catalogue, filters and ETA, cart, preview, confirmation, order status and cancellation, MCP, chat interface and agent tool calls.
-- Implemented with limitations: voice uses browser speech APIs, tool activity is streamed by SSE, final assistant text arrives after tool execution, order events are streamed with polling as backup, Hinglish is supported by the LLM when available.
-- Verified public deployment and independent MCP client against the live URL. Sustained availability and future model quota remain dependent on free hosting limits. Group orders and weather recommendations are absent.
+- Implemented with limitations: voice uses browser speech APIs, tool activity is streamed by SSE, model text deltas and tool activity are streamed when the provider is available; deterministic fallback returns an immediate complete response. Order events are streamed with polling as backup, and Hinglish also works with the fallback.
+- Verified public deployment and independent MCP client against the live URL. Sustained availability and future model quota remain dependent on free hosting limits. Group ordering and time-of-day recommendations are implemented. Weather recommendations are absent.
 
 ## Neon setup
 
@@ -44,7 +62,7 @@ The project is linked to the existing Neon production branch. Neon CLI installed
 
 ## AI usage
 
-Codex assisted with initial architecture, code, tests, troubleshooting dependency versions and documentation on 21 December. The user must review, test and understand the code before making the competition submission declaration.
+Codex assisted with initial architecture, code, tests, dependency troubleshooting, group ordering, streaming, safety regression tests and documentation on 21?22 December. The user must review, test and understand the code before making the competition submission declaration.
 
 ## Deployment
 
