@@ -24,7 +24,7 @@ with sync_playwright() as playwright:
     assert "mangwa" in page.locator("#message").input_value()
     assert page.evaluate("window.testSpeech.language")=="hi-IN"
     # Speech only populates the input; submit remains an explicit user action.
-    assert page.locator("#cart").inner_text()=="Your cart is empty."
+    assert page.locator("#cart .cart-row").count()==0
     page.locator("#chat button").last.click()
     page.wait_for_function("window.testSpeech.spoken !== null",timeout=90000)
     assert page.evaluate("window.testSpeech.spoken.lang")=="hi-IN"
