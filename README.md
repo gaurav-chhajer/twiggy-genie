@@ -105,7 +105,7 @@ The project is linked to the existing Neon production branch. Neon CLI installed
 
 ## AI usage
 
-Codex assisted with initial architecture, code, tests, dependency troubleshooting, group ordering, streaming, checkout usability, input validation, safety regression tests and documentation on 21?22 December. The user must review, test and understand the code before making the competition submission declaration.
+Codex provided development support, including code generation and edits, code review, debugging, tests, documentation, and deployment verification. At runtime, Genie uses Groq for tool-calling and a rule-based fallback when the model is unavailable.
 
 ## Deployment
 
