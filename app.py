@@ -15,6 +15,7 @@ from fallback import fallback
 from constraints import apply_constraints, normalize
 from groups import create_invite, revoke_invite, group_cart
 from model_stream import completion
+from rate_limit import RateLimitMiddleware
 from weather import weather_intent, weather_reply
 from tool_schemas import SearchResult, MenuResult, CartResult, PreviewResult, OrderResult
 from sqlalchemy.exc import IntegrityError
@@ -77,6 +78,7 @@ async def lifespan(app):
     async with mcp.session_manager.run():
         yield
 app=FastAPI(lifespan=lifespan)
+app.add_middleware(RateLimitMiddleware)
 
 class MCPAuth:
     def __init__(self,app): self.app=app
